@@ -30,3 +30,24 @@ jobs:
           curl -fsS http://localhost:8080/ | grep -q "<h1>"
           curl -fsSI http://localhost:8080/ | grep -i "charset=utf-8"
           curl -fsSI http://localhost:8080/style.css
+
+  publish:
+    needs: build-and-test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Log in to ghcr.io
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build and push
+        run: |
+          IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}
+          docker build -t $IMAGE:latest -t $IMAGE:${GITHUB_SHA::7} .
+          docker push $IMAGE:latest
+          docker push $IMAGE:${GITHUB_SHA::7}
